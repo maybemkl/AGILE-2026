@@ -220,6 +220,57 @@ def fit_age_model_with_tonnage(
     return trace, flag_names, counts
 
 
+def fit_tonnage_model_with_age(
+    df_model: pd.DataFrame,
+    min_n: int = 3,
+) -> tuple:
+    """Fit a normal linear model for log gross tonnage by flag, controlling for vessel age.
+
+    Mirrors fit_age_model_with_tonnage but with tonnage as the outcome and log(age)
+    as a covariate, allowing flag effects on tonnage to be estimated net of age.
+
+    Args:
+        df_model: DataFrame with 'flag', 'gross_tonnage', and 'age' columns.
+        min_n: Minimum number of vessels per flag to include.
+
+    Returns:
+        Tuple of (trace, flag_names, counts) where trace is an ArviZ InferenceData
+        object, flag_names is a list of flag strings, and counts is a Series of
+        per-flag vessel counts.
+    """
+    d = df_model.dropna(subset=['gross_tonnage', 'age']).copy()
+    d['gross_tonnage'] = d['gross_tonnage'].astype(float)
+    d['log_tonnage'] = np.log(d['gross_tonnage'])
+    d['log_age'] = np.log1p(d['age'].astype(float))
+
+    counts = d.groupby('flag')['log_tonnage'].count()
+    valid  = counts[counts >= min_n].index
+    d      = d[d['flag'].isin(valid)].copy()
+
+    flags      = d['flag'].astype('category')
+    flag_idx   = flags.cat.codes.values
+    flag_names = flags.cat.categories.tolist()
+    n_flags    = len(flag_names)
+
+    log_tonnage = d['log_tonnage'].values
+    log_age     = d['log_age'].values
+
+    with pm.Model() as model:
+        intercept   = pm.Normal('intercept', mu=np.mean(log_tonnage), sigma=1)
+        flag_effect = pm.Normal('flag_effect', mu=0, sigma=1, shape=n_flags)
+        beta_age    = pm.Normal('beta_age', mu=0, sigma=0.5)
+        sigma_obs   = pm.HalfNormal('sigma_obs', sigma=1)
+
+        mu  = intercept + flag_effect[flag_idx] + beta_age * log_age
+        obs = pm.Normal('obs', mu=mu, sigma=sigma_obs, observed=log_tonnage)
+
+        trace = pm.sample(2000, tune=1000, target_accept=0.92,
+                          nuts_sampler='numpyro',
+                          return_inferencedata=True, progressbar=True)
+
+    return trace, flag_names, counts
+
+
 def plot_nonhierarchical_results(
     trace,
     flag_names: list[str],
