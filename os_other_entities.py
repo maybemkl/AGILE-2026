@@ -1,4 +1,4 @@
-from py.downloaders.open_sanctions import EntityFetcher
+from py.open_sanctions.downloaders import EntityFetcher
 
 if __name__ == "__main__":
     fetcher = EntityFetcher(output_file="data/entity_full_data.jsonl")

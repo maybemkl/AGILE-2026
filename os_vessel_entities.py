@@ -1,4 +1,4 @@
-from py.downloaders.open_sanctions import VesselEntityFetcher
+from py.open_sanctions.downloaders import VesselEntityFetcher
 
 if __name__ == "__main__":
     fetcher = VesselEntityFetcher(output_file="data/shadow_fleet_full_entities.jsonl")

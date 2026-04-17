@@ -1,5 +1,5 @@
 # py/scripts/os_batches.py
-from py.downloaders.open_sanctions import VesselBatchMatcher
+from py.open_sanctions.downloaders import VesselBatchMatcher
 
 matcher = VesselBatchMatcher(output_file="data/open_sanctions_vessel_matches.jsonl")
 
