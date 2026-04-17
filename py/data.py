@@ -1,3 +1,5 @@
+"""Data loading and extraction utilities for shadow fleet analysis."""
+
 import json
 import numpy as np
 
@@ -59,5 +61,15 @@ def extract_types_and_tonnages(fleet_j: list[dict]) -> tuple[list[str], list[int
 
     return types, tonnages, tonnage_misses, descriptions
 
-def get_median_flags(past_to_present_flags:dict, entity:str='flag') -> np.float64:
+def get_median_flags(past_to_present_flags: dict, entity: str = 'flag') -> np.float64:
+    """Return the median number of flags per vessel for a given entity type.
+
+    Args:
+        past_to_present_flags: Dict keyed by IMO, each value containing 'flag'
+            and 'past_flags' lists (as built by extract_data_from_fleet).
+        entity: Key to count within each vessel dict (e.g. 'flag' or 'past_flags').
+
+    Returns:
+        Median count across all vessels as a numpy float64.
+    """
     return np.median([len(entry[entity]) for entry in past_to_present_flags.values()])

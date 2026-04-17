@@ -1,3 +1,5 @@
+"""Parsers for extracting vessel and entity data from OpenSanctions API responses."""
+
 import pandas as pd
 import json
 import os
@@ -182,9 +184,13 @@ def entities_to_dataframe(vessel_entities_list: List[Dict]) -> pd.DataFrame:
     return df
 
 
-def get_entity_summary_stats(df: pd.DataFrame):
-    """
-    Print summary statistics about entities
+def get_entity_summary_stats(df: pd.DataFrame) -> None:
+    """Print summary statistics about entities: top entities by vessel count,
+    country breakdown, and role distribution.
+
+    Args:
+        df: DataFrame produced by entities_to_dataframe, with one row per
+            vessel-entity relationship.
     """
     print("\n" + "="*60)
     print("ENTITY SUMMARY STATISTICS")

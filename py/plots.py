@@ -1,3 +1,5 @@
+"""Visualization utilities for shadow fleet flag transition analysis."""
+
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 import datetime
@@ -6,7 +8,27 @@ import matplotlib.colors as mcolors
 import numpy as np
 import pandas as pd
 
-def plot_builddate_by_flag(records, min_n=2, figsize=(14, 10), filename='builddate_by_flag'):
+PROJ     = ccrs.Robinson()
+DATA_CRS = ccrs.PlateCarree()
+
+cmap_in  = plt.colormaps['Blues']
+cmap_out = plt.colormaps['Oranges']
+
+
+def plot_builddate_by_flag(
+    records: list[dict],
+    min_n: int = 2,
+    figsize: tuple[int, int] = (14, 10),
+    filename: str = 'builddate_by_flag',
+) -> None:
+    """Plot vessel age distribution as horizontal boxplots grouped by current flag.
+
+    Args:
+        records: List of vessel dicts, each with 'buildDate' and 'flag' keys.
+        min_n: Minimum number of vessels per flag to include in the plot.
+        figsize: Figure dimensions (width, height) in inches.
+        filename: Output filename (without extension) saved to ../figs/.
+    """
     current_year = datetime.datetime.now().year
     rows = []
     for r in records:
@@ -59,8 +81,8 @@ def plot_builddate_by_flag(records, min_n=2, figsize=(14, 10), filename='buildda
     from matplotlib.patches import Patch
 
     legend_handles = [
-        Patch(facecolor='#dadaeb', edgecolor='#aaaaaa', label='IQR (25th–75th percentile)'),
-        Line2D([0], [0], color='#aaaaaa', linewidth=1.5, label='Whiskers (min–max excl. outliers)'),
+        Patch(facecolor='#dadaeb', edgecolor='#aaaaaa', label='IQR (25th-75th percentile)'),
+        Line2D([0], [0], color='#aaaaaa', linewidth=1.5, label='Whiskers (min-max excl. outliers)'),
         Line2D([0], [0], color='#1a1a2e', linewidth=2, label='Median'),
         plt.scatter([], [], marker='D', color='#f4a836', s=50, label='Mean'),
         plt.scatter([], [], marker='o', color='#9ecae1', alpha=0.4, s=20, label='Outliers'),
@@ -80,14 +102,16 @@ def plot_builddate_by_flag(records, min_n=2, figsize=(14, 10), filename='buildda
     plt.savefig(f'../figs/{filename}.png', dpi=200, bbox_inches='tight',
                 pad_inches=0, facecolor='white')
     plt.show()
-    
-PROJ     = ccrs.Robinson()
-DATA_CRS = ccrs.PlateCarree()
 
-cmap_in  = plt.colormaps['Blues']
-cmap_out = plt.colormaps['Oranges']
 
-def plot_flag_flow_maps(G, country_geo, figsize=(16, 14)):
+def plot_flag_flow_maps(G, country_geo: pd.DataFrame, figsize: tuple[int, int] = (16, 14)) -> None:
+    """Plot choropleth world maps of flag in-degree and out-degree side by side.
+
+    Args:
+        G: Directed NetworkX graph with country nodes and weighted edges.
+        country_geo: GeoDataFrame with country geometries and an 'ISO2' column.
+        figsize: Figure dimensions (width, height) in inches.
+    """
     from adjustText import adjust_text
 
     # ── Compute in/out degree per country ─────────────────────
@@ -128,7 +152,7 @@ def plot_flag_flow_maps(G, country_geo, figsize=(16, 14)):
         ax.add_feature(cfeature.OCEAN,     facecolor='#e8e8e8', zorder=0)
         ax.add_feature(cfeature.COASTLINE, linewidth=0.4, edgecolor='#999', zorder=2)
         ax.add_feature(cfeature.BORDERS,   linewidth=0.2, edgecolor='#bbb', zorder=2)
-        ax.add_feature(cfeature.LAND, facecolor='#f5f5f0', zorder=0)  # land with no data
+        ax.add_feature(cfeature.LAND, facecolor='#f5f5f0', zorder=0)
 
         for _, row in gdf.iterrows():
             try:
@@ -173,7 +197,7 @@ def plot_flag_flow_maps(G, country_geo, figsize=(16, 14)):
         cbar.ax.tick_params(labelsize=12)
         cbar.set_ticks([0, 0.5, 1])
         cbar.ax.set_yticklabels(['Min', 'Mid', 'Max'], fontsize=14)
-        
+
         min_val = counts_df['count'].min()
         max_val = counts_df['count'].max()
         mid_val = (min_val + max_val) / 2
@@ -193,19 +217,30 @@ def plot_flag_flow_maps(G, country_geo, figsize=(16, 14)):
              fontfamily='monospace', color='#1a1a2e')
 
     plt.tight_layout(rect=[0, 0, 0.88, 0.96])
-    plt.savefig('../figs/in_out_map.png', dpi=200, bbox_inches='tight', 
+    plt.savefig('../figs/in_out_map.png', dpi=200, bbox_inches='tight',
                 pad_inches=0, facecolor='white')
     plt.show()
-    
+
+
 def plot_net_flows(
     G,
     *,
-    metric="ships",
-    top_n=None,
-    log_scale=False,
-    figsize=(10, 8),
-    title=None,
-):
+    metric: str = "ships",
+    top_n: int | None = None,
+    log_scale: bool = False,
+    figsize: tuple[int, int] = (10, 8),
+    title: str | None = None,
+) -> None:
+    """Plot net flow (inflow minus outflow) per flag as a horizontal bar chart.
+
+    Args:
+        G: Directed NetworkX graph with country nodes and weighted edges.
+        metric: Either 'ships' (edge weight) or 'tonnage' (edge tonnage attribute).
+        top_n: If set, display only the top N countries by absolute net flow.
+        log_scale: If True, use symmetric log scale on the x-axis.
+        figsize: Figure dimensions (width, height) in inches.
+        title: Custom plot title; auto-generated if None.
+    """
     if metric not in ("ships", "tonnage"):
         raise ValueError("metric must be 'ships' or 'tonnage'")
     attr = "weight" if metric == "ships" else "tonnage"
@@ -233,7 +268,7 @@ def plot_net_flows(
     ax.axvline(0, color='#555555', linewidth=1, zorder=3)
     if log_scale:
         ax.set_xscale("symlog")
-    ax.set_xlabel(f"Net inflow (in − out)  [{metric}]", fontsize=18)
+    ax.set_xlabel(f"Net inflow (in - out)  [{metric}]", fontsize=18)
     if title is None:
         title = f"Net Flow of {'Ships' if metric == 'ships' else 'Tonnage'} per Flag"
     ax.set_title(title, fontsize=28, fontweight='bold', color='#1a1a2e')
@@ -248,12 +283,31 @@ def plot_net_flows(
     ax.spines[['top', 'right']].set_visible(False)
     ax.invert_yaxis()
     plt.tight_layout()
-    plt.savefig("../figs/netships_flow_per_flag.png", dpi=200,bbox_inches='tight', 
+    plt.savefig("../figs/netships_flow_per_flag.png", dpi=200, bbox_inches='tight',
         pad_inches=0, facecolor='white')
     plt.show()
-    
-def plot_balance_vs_activity(df, top_n=50, label_activity_quantile=0.5, 
-                              label_balance_threshold=0.5, filename='flag_balance'):
+
+
+def plot_balance_vs_activity(
+    df: pd.DataFrame,
+    top_n: int = 50,
+    label_activity_quantile: float = 0.5,
+    label_balance_threshold: float = 0.5,
+    filename: str = 'flag_balance',
+) -> None:
+    """Scatter plot of flag balance (sink vs source) against total tonnage activity.
+
+    Balance is defined as (in - out) / (in + out), ranging from -1 (pure source)
+    to +1 (pure sink). X-axis uses log scale.
+
+    Args:
+        df: DataFrame with 'total_in_tonnage', 'total_out_tonnage', and 'country' columns.
+        top_n: Number of most active flags to include.
+        label_activity_quantile: Unused; reserved for future label filtering.
+        label_balance_threshold: Unused; reserved for future label filtering.
+        filename: Output filename (without extension) saved to ../figs/.
+    """
+    from adjustText import adjust_text
     from matplotlib.colors import LinearSegmentedColormap
     from matplotlib.ticker import ScalarFormatter
 
@@ -282,7 +336,7 @@ def plot_balance_vs_activity(df, top_n=50, label_activity_quantile=0.5,
     fmt.set_useOffset(False)
     ax.xaxis.set_major_formatter(fmt)
     ax.set_xlabel("Total activity (in + out tonnage)", fontsize=18)
-    ax.set_ylabel("Balance  (in − out) / (in + out)", fontsize=18)
+    ax.set_ylabel("Balance  (in - out) / (in + out)", fontsize=18)
     ax.tick_params(axis='both', labelsize=16)
     ax.set_title("Flag balance vs. scale of activity", fontsize=24,
                  fontweight='bold', fontfamily='monospace', color='#1a1a2e')
@@ -294,7 +348,7 @@ def plot_balance_vs_activity(df, top_n=50, label_activity_quantile=0.5,
     cbar.set_label("Balance", fontsize=14)
     cbar.set_ticks([-1, -0.5, 0, 0.5, 1])
     cbar.ax.set_yticklabels(
-        ['−1\n(pure source)', '−0.5', '0\n(balanced)', '0.5', '1\n(pure sink)'],
+        ['-1\n(pure source)', '-0.5', '0\n(balanced)', '0.5', '1\n(pure sink)'],
         fontsize=12)
 
     texts = []
@@ -310,25 +364,30 @@ def plot_balance_vs_activity(df, top_n=50, label_activity_quantile=0.5,
         arrowprops=dict(arrowstyle="-", color="gray", lw=0.5, alpha=0.6,
                         shrinkA=6, shrinkB=4),
     )
-    
-    from matplotlib.ticker import FuncFormatter
 
+    from matplotlib.ticker import FuncFormatter
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x:,.0f}'))
 
     plt.tight_layout()
     plt.savefig(f"../figs/{filename}.png", dpi=300, bbox_inches='tight',
                 pad_inches=0, facecolor='white')
     plt.show()
-    
-    
-### THESE ARE NOT USED IN THE PAPER ### 
+
+
+### THESE ARE NOT USED IN THE PAPER ###
 
 from adjustText import adjust_text
 from matplotlib.ticker import PercentFormatter
 from matplotlib.ticker import ScalarFormatter
 
-def plot_pareto_tonnage(df, direction="in"):
 
+def plot_pareto_tonnage(df: pd.DataFrame, direction: str = "in") -> None:
+    """Plot a Lorenz/Pareto curve showing tonnage concentration across flags.
+
+    Args:
+        df: DataFrame with 'total_in_tonnage' and 'total_out_tonnage' columns.
+        direction: 'in' for inbound tonnage, 'out' for outbound tonnage.
+    """
     if direction == "in":
         col = "total_in_tonnage"
         title = "Inbound Tonnage Concentration"
@@ -347,12 +406,12 @@ def plot_pareto_tonnage(df, direction="in"):
     cumulative = np.cumsum(values) / total
     share_flags = np.arange(1, len(values)+1) / len(values)
 
-    fig, ax = plt.subplots(figsize=(7,5))
+    fig, ax = plt.subplots(figsize=(7, 5))
 
     ax.plot(share_flags, cumulative, lw=2)
 
     # 45-degree equality line
-    ax.plot([0,1], [0,1], linestyle="--", color="gray")
+    ax.plot([0, 1], [0, 1], linestyle="--", color="gray")
 
     ax.set_xlabel("Share of Flags")
     ax.set_ylabel("Share of Total Tonnage")
@@ -364,8 +423,15 @@ def plot_pareto_tonnage(df, direction="in"):
     plt.tight_layout()
     plt.show()
 
-def plot_top_k_share(df, direction="in", k=10):
 
+def plot_top_k_share(df: pd.DataFrame, direction: str = "in", k: int = 10) -> None:
+    """Print the share of total tonnage held by the top-k flags.
+
+    Args:
+        df: DataFrame with 'total_in_tonnage' and 'total_out_tonnage' columns.
+        direction: 'in' for inbound tonnage, 'out' for outbound tonnage.
+        k: Number of top flags to consider.
+    """
     col = "total_in_tonnage" if direction == "in" else "total_out_tonnage"
     d = df.sort_values(col, ascending=False)
 
@@ -373,9 +439,16 @@ def plot_top_k_share(df, direction="in", k=10):
     top_share = d[col].head(k).sum() / total
 
     print(f"Top {k} flags account for {top_share:.2%} of total {direction} tonnage")
-    
-def plot_pareto_tonnage_enhanced(df, direction="in", k=10):
 
+
+def plot_pareto_tonnage_enhanced(df: pd.DataFrame, direction: str = "in", k: int = 10) -> None:
+    """Plot Pareto curve with top-k flag annotation highlighted.
+
+    Args:
+        df: DataFrame with 'total_in_tonnage' and 'total_out_tonnage' columns.
+        direction: 'in' for inbound tonnage, 'out' for outbound tonnage.
+        k: Number of top flags to annotate on the curve.
+    """
     col = "total_in_tonnage" if direction == "in" else "total_out_tonnage"
     d = df.sort_values(col, ascending=False)
 
@@ -385,10 +458,10 @@ def plot_pareto_tonnage_enhanced(df, direction="in", k=10):
     cumulative = np.cumsum(values) / total
     share_flags = np.arange(1, len(values)+1) / len(values)
 
-    fig, ax = plt.subplots(figsize=(7,5))
+    fig, ax = plt.subplots(figsize=(7, 5))
 
     ax.plot(share_flags, cumulative, lw=2)
-    ax.plot([0,1], [0,1], linestyle="--", color="gray")
+    ax.plot([0, 1], [0, 1], linestyle="--", color="gray")
 
     # Top-k highlight
     k_share_flags = k / len(values)
@@ -400,7 +473,7 @@ def plot_pareto_tonnage_enhanced(df, direction="in", k=10):
     ax.scatter(k_share_flags, k_share_tonnage, zorder=3)
 
     ax.annotate(
-        f"Top {k} flags → {k_share_tonnage:.1%}",
+        f"Top {k} flags -> {k_share_tonnage:.1%}",
         (k_share_flags, k_share_tonnage),
         xytext=(0.4, 0.5),
         textcoords="axes fraction"
@@ -412,9 +485,16 @@ def plot_pareto_tonnage_enhanced(df, direction="in", k=10):
 
     plt.tight_layout()
     plt.show()
-    
-def plot_rank_size(df, direction="in", label_top=15):
 
+
+def plot_rank_size(df: pd.DataFrame, direction: str = "in", label_top: int = 15) -> None:
+    """Plot rank-size (Zipf) distribution of tonnage per flag on a log-log scale.
+
+    Args:
+        df: DataFrame with 'total_in_tonnage', 'total_out_tonnage', and 'country' columns.
+        direction: 'in' for inbound tonnage, 'out' for outbound tonnage.
+        label_top: Number of top-ranked flags to annotate with country labels.
+    """
     col = "total_in_tonnage" if direction == "in" else "total_out_tonnage"
     d = df.sort_values(col, ascending=False).reset_index(drop=True)
 
@@ -436,21 +516,15 @@ def plot_rank_size(df, direction="in", label_top=15):
     ax.xaxis.set_major_formatter(fmt)
     ax.yaxis.set_major_formatter(fmt)
 
-    # clearer axis labels
     ax.set_xlabel("Rank of Flag (1 = Largest by Tonnage)")
     ax.set_ylabel("Total Tonnage")
-    ax.set_title(f"Rank–Size Distribution ({direction.capitalize()} Tonnage)")
+    ax.set_title(f"Rank-Size Distribution ({direction.capitalize()} Tonnage)")
 
-    # ---- Label only top N ----
+    # Label only top N flags
     texts = []
     for i in range(min(label_top, len(d))):
         texts.append(
-            ax.text(
-                ranks[i],
-                values[i],
-                d.loc[i, "country"],
-                fontsize=8
-            )
+            ax.text(ranks[i], values[i], d.loc[i, "country"], fontsize=8)
         )
 
     adjust_text(
@@ -461,14 +535,20 @@ def plot_rank_size(df, direction="in", label_top=15):
 
     plt.tight_layout()
     plt.show()
-    
-def plot_net_ships(df, top_n=25):
 
+
+def plot_net_ships(df: pd.DataFrame, top_n: int = 25) -> None:
+    """Plot net ship count (in minus out) per country as a horizontal bar chart.
+
+    Args:
+        df: DataFrame with 'net_ships' and 'country' columns.
+        top_n: Number of countries to display, ranked by absolute net ships.
+    """
     d = df.copy()
     d = d.reindex(d["net_ships"].abs().sort_values(ascending=False).index)
     d = d.head(top_n)
 
-    fig, ax = plt.subplots(figsize=(8,8))
+    fig, ax = plt.subplots(figsize=(8, 8))
 
     colors = ["green" if v > 0 else "red" for v in d["net_ships"]]
 
@@ -479,8 +559,15 @@ def plot_net_ships(df, top_n=25):
     plt.tight_layout()
     plt.show()
 
-def plot_mean_std_range_tonnage(df, G, top_n=25):
 
+def plot_mean_std_range_tonnage(df: pd.DataFrame, G, top_n: int = 25) -> None:
+    """Plot inbound tonnage distribution (mean +/- SD and min-max range) per country.
+
+    Args:
+        df: DataFrame with 'mean_in_tonnage' and 'country' columns.
+        G: Directed NetworkX graph with 'tonnage' edge attributes.
+        top_n: Number of countries to display, ranked by mean inbound tonnage.
+    """
     d = df.copy()
     d = d.sort_values("mean_in_tonnage", ascending=False).head(top_n)
 
@@ -514,36 +601,16 @@ def plot_mean_std_range_tonnage(df, G, top_n=25):
     fig, ax = plt.subplots(figsize=(9, 9))
     y_pos = np.arange(len(countries))
 
-    # Min–Max
-    ax.hlines(
-        y=y_pos,
-        xmin=mins,
-        xmax=maxs,
-        color="#D0D0D0",
-        linewidth=2,
-        label="Min–Max"
-    )
+    # Min-Max range
+    ax.hlines(y=y_pos, xmin=mins, xmax=maxs,
+              color="#D0D0D0", linewidth=2, label="Min-Max")
 
-    # Mean ± SD
-    ax.hlines(
-        y=y_pos,
-        xmin=lower_std,
-        xmax=upper_std,
-        color="#4C78A8",
-        linewidth=5,
-        alpha=0.85,
-        label="Mean ± 1 SD"
-    )
+    # Mean +/- SD
+    ax.hlines(y=y_pos, xmin=lower_std, xmax=upper_std,
+              color="#4C78A8", linewidth=5, alpha=0.85, label="Mean +/- 1 SD")
 
     # Mean dot
-    ax.scatter(
-        means,
-        y_pos,
-        color="#1F4E79",
-        s=60,
-        zorder=3,
-        label="Mean"
-    )
+    ax.scatter(means, y_pos, color="#1F4E79", s=60, zorder=3, label="Mean")
 
     ax.set_yticks(y_pos)
     ax.set_yticklabels(countries)
@@ -551,10 +618,8 @@ def plot_mean_std_range_tonnage(df, G, top_n=25):
     ax.set_xlabel("Inbound Tonnage")
     ax.set_title("Inbound Tonnage Distribution per Country")
 
-    # --- LOG SCALE ---
     ax.set_xscale("log")
 
-    # --- REMOVE SCIENTIFIC NOTATION ---
     formatter = ScalarFormatter()
     formatter.set_scientific(False)
     formatter.set_useOffset(False)
@@ -565,17 +630,33 @@ def plot_mean_std_range_tonnage(df, G, top_n=25):
 
     plt.tight_layout()
     plt.show()
-    
+
+
 def plot_in_out_tonnage_distributions(
     G,
-    top_n=25,
-    rank_by="total",   # "total" or "mean"
-    eps=1.0,           # smallest positive tonnage on log axis
-):
+    top_n: int = 25,
+    rank_by: str = "total",
+    eps: float = 1.0,
+) -> dict:
+    """Plot side-by-side inbound and outbound tonnage distributions for top countries.
+
+    Displays mean +/- SD and min-max range on a log scale. Countries are selected
+    as the union of the top-N inbound and top-N outbound by the chosen metric.
+
+    Args:
+        G: Directed NetworkX graph with 'tonnage' edge attributes.
+        top_n: Number of top countries to include per side (in and out).
+        rank_by: Ranking criterion, either 'total' or 'mean' tonnage.
+        eps: Small positive value used to clip zeros before log scaling.
+
+    Returns:
+        Dictionary with keys 'countries_plotted', 'clipped_values_inbound',
+        'clipped_values_outbound', and 'eps_used'.
+    """
     if not G.is_directed():
         raise TypeError(f"Need a DiGraph; got {type(G)}")
 
-    # --- compute inbound/outbound tonnage lists per node ---
+    # Compute inbound/outbound tonnage lists per node
     stats = {}
     for c in G.nodes():
         in_edges = list(G.in_edges(c, data=True))
@@ -607,16 +688,15 @@ def plot_in_out_tonnage_distributions(
     top_in = inbound_rank[:top_n]
     top_out = outbound_rank[:top_n]
 
-    # union, preserving order: inbound first, then add missing outbound
+    # Union preserving order: inbound first, then add missing outbound
     countries = list(dict.fromkeys(top_in + top_out))
     y = np.arange(len(countries))
 
-    def build_arrays(side):  # side in {"in","out"}
+    def build_arrays(side: str):
         means = np.array([stats[c][side]["mean"] for c in countries], dtype=float)
         stds  = np.array([stats[c][side]["std"]  for c in countries], dtype=float)
         mins  = np.array([stats[c][side]["min"]  for c in countries], dtype=float)
         maxs  = np.array([stats[c][side]["max"]  for c in countries], dtype=float)
-
         lo = np.maximum(0.0, means - stds)
         hi = means + stds
         return means, lo, hi, mins, maxs
@@ -624,7 +704,7 @@ def plot_in_out_tonnage_distributions(
     in_means, in_lo, in_hi, in_mn, in_mx = build_arrays("in")
     out_means, out_lo, out_hi, out_mn, out_mx = build_arrays("out")
 
-    # log fix: clip all <=0 to eps (plotting only)
+    # Clip all <= 0 to eps for log plotting
     def clip(x):
         x = np.array(x, dtype=float)
         clipped = x <= 0
@@ -646,17 +726,13 @@ def plot_in_out_tonnage_distributions(
     red_scheme  = {"range": "#D0D0D0", "std": "#E45756", "mean": "#B22222"}
 
     def draw_panel(ax, y, means, lo, hi, mn, mx, title, colors):
-        # Min–Max
-        ax.hlines(y=y, xmin=mn, xmax=mx, color=colors["range"], linewidth=2, label="Min–Max")
-        # Mean ± SD
-        ax.hlines(y=y, xmin=lo, xmax=hi, color=colors["std"], linewidth=5, alpha=0.85, label="Mean ± 1 SD")
-        # Mean point
+        ax.hlines(y=y, xmin=mn, xmax=mx, color=colors["range"], linewidth=2, label="Min-Max")
+        ax.hlines(y=y, xmin=lo, xmax=hi, color=colors["std"], linewidth=5, alpha=0.85, label="Mean +/- 1 SD")
         ax.scatter(means, y, color=colors["mean"], s=60, zorder=3, label="Mean")
 
         ax.set_title(title)
         ax.set_xscale("log")
 
-        # readable ticks: NO scientific, NO 10^x
         fmt = ScalarFormatter()
         fmt.set_scientific(False)
         fmt.set_useOffset(False)
@@ -677,11 +753,10 @@ def plot_in_out_tonnage_distributions(
     axL.set_xlabel("Tonnage (GT, log scale)")
     axR.set_xlabel("Tonnage (GT, log scale)")
 
-    # one legend
     handles, labels = axL.get_legend_handles_labels()
     axL.legend(handles, labels, loc="upper right")
 
-    fig.suptitle(f"Tonnage Distributions (Top {top_n} In ∪ Top {top_n} Out; ranked by {rank_by})", y=0.98)
+    fig.suptitle(f"Tonnage Distributions (Top {top_n} In U Top {top_n} Out; ranked by {rank_by})", y=0.98)
     plt.tight_layout()
     plt.show()
 

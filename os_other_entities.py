@@ -1,3 +1,9 @@
+"""Fetch full entity records for non-vessel entities (owners, operators, managers, etc.).
+
+Loads unique entities from the vessel-entity relationship CSV and fetches their full
+OpenSanctions data using either batched /match or individual /entities endpoints.
+"""
+
 from py.open_sanctions.downloaders import EntityFetcher
 
 if __name__ == "__main__":
