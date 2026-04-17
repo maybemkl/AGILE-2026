@@ -1,3 +1,9 @@
+"""Fetch full entity records for shadow fleet vessels from the OpenSanctions API.
+
+Filters vessel matches by the 'mare.shadow' topic, then retrieves complete entity
+data (ownership, flag history, tonnage, etc.) for each vessel.
+"""
+
 from py.open_sanctions.downloaders import VesselEntityFetcher
 
 if __name__ == "__main__":

@@ -1,3 +1,5 @@
+"""Network construction and visualization utilities for flag transition analysis."""
+
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import networkx as nx
@@ -104,7 +106,18 @@ def create_country_network(country_lists):
     
     return G
 
-def analyze_network_roles(G, top_n=10, min_recycler_degree=5):
+def analyze_network_roles(G, top_n: int = 10, min_recycler_degree: int = 5) -> dict:
+    """Classify countries in the flag transition graph into sinks, sources, and recyclers.
+
+    Args:
+        G: Directed NetworkX graph with weighted edges.
+        top_n: Number of top countries to return per category.
+        min_recycler_degree: Minimum in- and out-degree required to qualify as a recycler.
+
+    Returns:
+        Dictionary with keys 'sinks', 'sources', 'recyclers', and 'self_loops',
+        each containing a DataFrame of the top-n countries for that category.
+    """
     results = {}
 
     node_stats = []
@@ -154,12 +167,35 @@ def plot_network(
     label_style=None,
     center_label_style=None,
     layout=None,
-    legend=True,
-    title=None,
-    figsize=(12, 9),
+    legend: bool = True,
+    title: str | None = None,
+    figsize: tuple[int, int] = (12, 9),
     ax=None,
-    filename:str=None
+    filename: str | None = None,
 ):
+    """Draw a styled directed or undirected network graph.
+
+    Nodes are colour-coded by connectivity role (in-only, out-only, both, or center).
+    Edge widths are scaled by edge weight. Merges provided style kwargs with STYLE defaults.
+
+    Args:
+        H: NetworkX graph to draw.
+        center_node: If provided, this node is drawn with a distinct 'center' style.
+        node_colors: Dict overriding STYLE node colours per category.
+        node_size: Dict overriding STYLE node sizes per category.
+        edge_style: Dict overriding STYLE edge drawing kwargs.
+        label_style: Dict overriding STYLE label kwargs.
+        center_label_style: Dict overriding STYLE center-node label kwargs.
+        layout: Dict of kwargs passed to nx.spring_layout.
+        legend: If True, draw a legend.
+        title: Plot title.
+        figsize: Figure dimensions (width, height) in inches.
+        ax: Existing matplotlib Axes to draw on; creates a new figure if None.
+        filename: Output filename (without extension) saved to ../figs/.
+
+    Returns:
+        The matplotlib Axes object.
+    """
     # ── Merge with STYLE defaults ─────────────────────────────
     node_colors        = node_colors        or STYLE["node_colors"]
     node_size          = node_size          or STYLE["node_size"]
@@ -299,15 +335,27 @@ def plot_network(
 
 def plot_ego_network(
     G,
-    center_node,
-    radius=1,
-    center_only=False,
+    center_node: str,
+    radius: int = 1,
+    center_only: bool = False,
     *,
-    title=None,
-    figsize=(12, 9),
-    filename:str=None,
+    title: str | None = None,
+    figsize: tuple[int, int] = (12, 9),
+    filename: str | None = None,
     **style_kwargs,
-):
+) -> None:
+    """Draw the ego network for a single country node.
+
+    Args:
+        G: Full directed NetworkX graph.
+        center_node: The country code to centre the ego network on.
+        radius: Neighbourhood radius (1 = direct neighbours only).
+        center_only: If True, suppress edges between non-center nodes.
+        title: Plot title; auto-generated if None.
+        figsize: Figure dimensions (width, height) in inches.
+        filename: Output filename (without extension) saved to ../figs/.
+        **style_kwargs: Additional kwargs forwarded to plot_network.
+    """
     if center_node not in G:
         print(f"Node '{center_node}' not found in network.")
         return

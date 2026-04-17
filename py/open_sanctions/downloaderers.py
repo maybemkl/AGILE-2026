@@ -1,4 +1,5 @@
-# py/downloaders/open_sanctions.py
+"""OpenSanctions API downloaders for vessel matching and entity fetching."""
+
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Set
@@ -36,6 +37,12 @@ def dl_maritime_csv(out_dir: str | Path) -> Path:
     return out_file
 
 class VesselBatchMatcher:
+    """Batch-match vessels against the OpenSanctions maritime dataset by IMO number.
+
+    Results are written incrementally to a JSONL file so that partial runs can be
+    resumed. Includes retry logic and rate-limit handling.
+    """
+
     def __init__(self, output_file="data/vessel_matches.jsonl"):
         self.headers = headers
         self.output_file = output_file
@@ -268,6 +275,12 @@ class VesselBatchMatcher:
         print(f"  - Still with errors: {errors}")
     
 class VesselEntityFetcher:
+    """Fetch full entity records for shadow-fleet vessels from the OpenSanctions API.
+
+    Takes Phase 1 vessel match results (from VesselBatchMatcher) and retrieves the
+    complete entity data for each vessel, writing results to a JSONL file.
+    """
+
     def __init__(self, output_file="data/vessel_full_entities.jsonl"):
         self.headers = headers
         self.output_file = output_file
@@ -333,8 +346,15 @@ class VesselEntityFetcher:
         
         return matching_vessels
     
-    def load_already_fetched(self, output_file):
-        """Load IMOs already successfully fetched"""
+    def load_already_fetched(self, output_file: str) -> set[str]:
+        """Load IMOs already successfully fetched to support resumable runs.
+
+        Args:
+            output_file: Path to the JSONL output file from a previous run.
+
+        Returns:
+            Set of IMO strings that have a 'full_entity' entry.
+        """
         fetched_imos = set()
 
         if not os.path.exists(output_file):
@@ -390,16 +410,19 @@ class VesselEntityFetcher:
         
         return None
     
-    def fetch_all_entities(self, vessels: List[Dict], rate_limit_delay=2.0, resume=False):
-        # Filter out already-fetched if resuming        
-        """
-        Fetch full entity data for all vessels with rate limiting
-        
+    def fetch_all_entities(self, vessels: List[Dict], rate_limit_delay: float = 2.0, resume: bool = False) -> dict:
+        """Fetch full entity data for all vessels with rate limiting.
+
         Args:
-            vessels: List of vessel records from Phase 1
-            rate_limit_delay: Seconds to wait between requests (default 2.0)
+            vessels: List of vessel records from Phase 1 (VesselBatchMatcher output).
+            rate_limit_delay: Seconds to wait between requests.
+            resume: If True, skip vessels already present in the output file.
+
+        Returns:
+            Dictionary with 'successful', 'failed', and 'total_api_calls' counts.
         """
-        
+        # Filter out already-fetched if resuming
+
 
         if resume:
             already_fetched = self.load_already_fetched(self.output_file)
@@ -496,6 +519,12 @@ class VesselEntityFetcher:
         }
 
 class EntityFetcher:
+    """Fetch full entity records for non-vessel entities (owners, operators, etc.).
+
+    Supports both batched matching via /match/maritime and individual lookups via
+    /entities. Results are written incrementally to a JSONL file.
+    """
+
     def __init__(self, output_file="data/entity_full_data.jsonl"):
         self.headers = headers
         self.output_file = output_file
@@ -530,8 +559,15 @@ class EntityFetcher:
         
         return unique_entities
     
-    def load_already_fetched(self, output_file):
-        """Load entity IDs already successfully fetched"""
+    def load_already_fetched(self, output_file: str) -> set[str]:
+        """Load entity IDs already successfully fetched to support resumable runs.
+
+        Args:
+            output_file: Path to the JSONL output file from a previous run.
+
+        Returns:
+            Set of entity ID strings that have an 'entity_data' entry.
+        """
         fetched_ids = set()
         
         if not os.path.exists(output_file):

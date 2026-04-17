@@ -1,16 +1,43 @@
+"""Statistical models and Bayesian inference utilities for shadow fleet analysis.
+
+Includes IMO validation, country-level flow statistics, and PyMC models for
+vessel age and tonnage distributions by flag.
+"""
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pymc as pm
 
-def validate_imo(imo_str):
+
+def validate_imo(imo_str: str | int) -> bool:
+    """Validate an IMO number using the official check-digit algorithm.
+
+    Args:
+        imo_str: IMO number as a string or integer, with or without the 'IMO' prefix.
+
+    Returns:
+        True if the IMO number is valid, False otherwise.
+    """
     imo = str(imo_str).strip().upper().replace('IMO', '').strip()
     if len(imo) != 7 or not imo.isdigit():
         return False
     total = sum(int(imo[i]) * (7 - i) for i in range(6))
     return total % 10 == int(imo[6])
 
-def compute_country_flow_stats(G):
+
+def compute_country_flow_stats(G) -> pd.DataFrame:
+    """Compute per-country flow statistics (tonnage and ship counts) from a flag graph.
+
+    Self-loops are excluded from all calculations.
+
+    Args:
+        G: Directed NetworkX graph with 'weight' (ship count) and 'tonnage' edge attributes.
+
+    Returns:
+        DataFrame sorted by total inbound tonnage, with columns for total/mean/std
+        in and out tonnage and ship counts, net values, and edge counts.
+    """
     if not G.is_directed():
         raise TypeError("Graph must be directed (DiGraph).")
 
@@ -53,7 +80,25 @@ def compute_country_flow_stats(G):
 
     return pd.DataFrame(rows).sort_values("total_in_tonnage", ascending=False)
 
-def fit_age_model_nonhierarchical(df_model, min_n=3):
+
+def fit_age_model_nonhierarchical(
+    df_model: pd.DataFrame,
+    min_n: int = 3,
+) -> tuple:
+    """Fit a non-hierarchical Poisson GLM for vessel age by flag.
+
+    Each flag receives an independent effect — no partial pooling. Uses a
+    log link with a Poisson likelihood.
+
+    Args:
+        df_model: DataFrame with 'flag' and 'age' columns.
+        min_n: Minimum number of vessels per flag to include.
+
+    Returns:
+        Tuple of (trace, flag_names, counts) where trace is an ArviZ InferenceData
+        object, flag_names is a list of flag strings, and counts is a Series of
+        per-flag vessel counts.
+    """
     d = df_model.copy()
 
     counts = d.groupby('flag')['age'].count()
@@ -83,7 +128,22 @@ def fit_age_model_nonhierarchical(df_model, min_n=3):
 
     return trace, flag_names, counts
 
-def fit_tonnage_model_simple(df_model, min_n=3):
+
+def fit_tonnage_model_simple(
+    df_model: pd.DataFrame,
+    min_n: int = 3,
+) -> tuple:
+    """Fit a non-hierarchical normal linear model for log gross tonnage by flag.
+
+    Args:
+        df_model: DataFrame with 'flag' and 'gross_tonnage' columns.
+        min_n: Minimum number of vessels per flag to include.
+
+    Returns:
+        Tuple of (trace, flag_names, counts) where trace is an ArviZ InferenceData
+        object, flag_names is a list of flag strings, and counts is a Series of
+        per-flag vessel counts.
+    """
     d = df_model.dropna(subset=['gross_tonnage']).copy()
     d['gross_tonnage'] = d['gross_tonnage'].astype(float)
     d['log_tonnage'] = np.log(d['gross_tonnage'])
@@ -113,7 +173,22 @@ def fit_tonnage_model_simple(df_model, min_n=3):
 
     return trace, flag_names, counts
 
-def fit_age_model_with_tonnage(df_model, min_n=3):
+
+def fit_age_model_with_tonnage(
+    df_model: pd.DataFrame,
+    min_n: int = 3,
+) -> tuple:
+    """Fit a Poisson GLM for vessel age by flag with log gross tonnage as a covariate.
+
+    Args:
+        df_model: DataFrame with 'flag', 'age', and 'gross_tonnage' columns.
+        min_n: Minimum number of vessels per flag to include.
+
+    Returns:
+        Tuple of (trace, flag_names, counts) where trace is an ArviZ InferenceData
+        object, flag_names is a list of flag strings, and counts is a Series of
+        per-flag vessel counts.
+    """
     d = df_model.dropna(subset=['gross_tonnage']).copy()
     d['gross_tonnage'] = d['gross_tonnage'].astype(float)
 
@@ -144,11 +219,33 @@ def fit_age_model_with_tonnage(df_model, min_n=3):
 
     return trace, flag_names, counts
 
-def plot_nonhierarchical_results(trace, flag_names, counts, figsize=(11, 16), 
-                                  title:str=None, x_label:str=None, 
-                                  filename:str=None,
-                                  exponentiate:bool=False,
-                                  avg_value_lbl:float=None):
+
+def plot_nonhierarchical_results(
+    trace,
+    flag_names: list[str],
+    counts: pd.Series,
+    figsize: tuple[int, int] = (11, 16),
+    title: str | None = None,
+    x_label: str | None = None,
+    filename: str | None = None,
+    exponentiate: bool = False,
+    avg_value_lbl: float | None = None,
+) -> None:
+    """Plot posterior flag effects with 50% and 95% credible intervals.
+
+    Args:
+        trace: ArviZ InferenceData object from a PyMC model with a 'flag_effect' variable.
+        flag_names: Ordered list of flag name strings matching the model's flag encoding.
+        counts: Per-flag vessel counts, used to annotate n on each row.
+        figsize: Figure dimensions (width, height) in inches.
+        title: Plot title.
+        x_label: X-axis label.
+        filename: Output filename (without extension) saved to ../figs/.
+        exponentiate: If True, exponentiate posterior samples before plotting
+            (useful for log-link models).
+        avg_value_lbl: Optional label text placed at the reference line
+            (only shown when exponentiate=True).
+    """
     samples = trace.posterior['flag_effect'].values.reshape(-1, len(flag_names))
     means   = samples.mean(axis=0)
     lo95    = np.percentile(samples, 2.5,  axis=0)
@@ -177,7 +274,7 @@ def plot_nonhierarchical_results(trace, flag_names, counts, figsize=(11, 16),
         ax.hlines(yi, l50, h50, color='#2171b5', linewidth=4,   alpha=0.85, zorder=3)
         ax.scatter(m, yi, color='#fdd0a2', edgecolors='#1a1a2e',
                    linewidths=0.8, s=45, zorder=4)
-        
+
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
 
@@ -208,6 +305,6 @@ def plot_nonhierarchical_results(trace, flag_names, counts, figsize=(11, 16),
     ax.xaxis.grid(True, linestyle='--', alpha=0.4)
     ax.set_axisbelow(True)
     plt.tight_layout()
-    plt.savefig(f'../figs/{filename}.png', dpi=200, bbox_inches='tight', 
+    plt.savefig(f'../figs/{filename}.png', dpi=200, bbox_inches='tight',
             pad_inches=0, facecolor='white')
     plt.show()

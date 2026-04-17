@@ -1,4 +1,9 @@
-# py/scripts/os_batches.py
+"""Retry script for vessels that failed during the initial OpenSanctions batch matching run.
+
+Loads failed IMOs from a previous output file, re-runs batch matching with a slower
+rate limit, then deduplicates the results file to remove superseded error records.
+"""
+
 from py.open_sanctions.downloaders import VesselBatchMatcher
 
 matcher = VesselBatchMatcher(output_file="data/open_sanctions_vessel_matches.jsonl")
