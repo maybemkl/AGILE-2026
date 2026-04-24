@@ -124,7 +124,8 @@ def fit_age_model_nonhierarchical(
 
         trace = pm.sample(2000, tune=1000, target_accept=0.92,
                           nuts_sampler='numpyro',
-                          return_inferencedata=True, progressbar=True)
+                          return_inferencedata=True, progressbar=True,
+                         random_seed=42)
 
     return trace, flag_names, counts
 
@@ -169,7 +170,8 @@ def fit_tonnage_model_simple(
 
         trace = pm.sample(2000, tune=1000, target_accept=0.92,
                           nuts_sampler='numpyro',
-                          return_inferencedata=True, progressbar=True)
+                          return_inferencedata=True, progressbar=True,
+                         random_seed=42)
 
     return trace, flag_names, counts
 
@@ -215,7 +217,8 @@ def fit_age_model_with_tonnage(
 
         trace = pm.sample(2000, tune=1000, target_accept=0.92,
                           nuts_sampler='numpyro',
-                          return_inferencedata=True, progressbar=True)
+                          return_inferencedata=True, progressbar=True,
+                         random_seed=42)
 
     return trace, flag_names, counts
 
@@ -266,7 +269,8 @@ def fit_tonnage_model_with_age(
 
         trace = pm.sample(2000, tune=1000, target_accept=0.92,
                           nuts_sampler='numpyro',
-                          return_inferencedata=True, progressbar=True)
+                          return_inferencedata=True, progressbar=True,
+                         random_seed=42)
 
     return trace, flag_names, counts
 

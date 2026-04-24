@@ -291,32 +291,42 @@ def plot_net_flows(
 def plot_balance_vs_activity(
     df: pd.DataFrame,
     top_n: int = 50,
-    label_activity_quantile: float = 0.5,
-    label_balance_threshold: float = 0.5,
+    x_metric: str = 'activity',
     filename: str = 'flag_balance',
 ) -> None:
-    """Scatter plot of flag balance (sink vs source) against total tonnage activity.
-
+    """Scatter plot of flag balance (sink vs source) against tonnage.
     Balance is defined as (in - out) / (in + out), ranging from -1 (pure source)
-    to +1 (pure sink). X-axis uses log scale.
-
+    to +1 (pure sink).
     Args:
         df: DataFrame with 'total_in_tonnage', 'total_out_tonnage', and 'country' columns.
-        top_n: Number of most active flags to include.
-        label_activity_quantile: Unused; reserved for future label filtering.
-        label_balance_threshold: Unused; reserved for future label filtering.
+        top_n: Number of most active flags to include (always ranked by total activity).
+        x_metric: 'activity' for total tonnage (in + out), 'net' for net tonnage (in - out).
         filename: Output filename (without extension) saved to ../figs/.
     """
     from adjustText import adjust_text
     from matplotlib.colors import LinearSegmentedColormap
-    from matplotlib.ticker import ScalarFormatter
+    from matplotlib.ticker import FuncFormatter
 
     d = df.copy()
     d["activity"] = d["total_in_tonnage"] + d["total_out_tonnage"]
+    d["net_tonnage"] = d["total_in_tonnage"] - d["total_out_tonnage"]
     denom = d["activity"].replace(0, np.nan)
     d["balance"] = (d["total_in_tonnage"] - d["total_out_tonnage"]) / denom
     d["balance"] = d["balance"].fillna(0)
+
+    # Always filter by total activity
     d = d.sort_values("activity", ascending=False).head(top_n)
+
+    if x_metric == 'activity':
+        x_col = "activity"
+        x_label = "Total activity (in + out tonnage)"
+        use_log = True
+    elif x_metric == 'net':
+        x_col = "net_tonnage"
+        x_label = "Net tonnage (in - out)"
+        use_log = False
+    else:
+        raise ValueError("x_metric must be 'activity' or 'net'")
 
     cmap = LinearSegmentedColormap.from_list(
         'flag_balance', ['#fdd0a2', '#FFFFFF', '#9ecae1'], N=256)
@@ -324,21 +334,22 @@ def plot_balance_vs_activity(
     colors = cmap(norm(d["balance"]))
 
     fig, ax = plt.subplots(figsize=(12, 8), facecolor='white')
-
-    ax.scatter(d["activity"], d["balance"],
+    ax.scatter(d[x_col], d["balance"],
                s=80, c=colors, edgecolors='#aaaaaa', linewidths=0.4,
                alpha=0.9, zorder=3)
 
     ax.axhline(0, color="#777777", linestyle="--", linewidth=1)
-    ax.set_xscale("log")
-    fmt = ScalarFormatter()
-    fmt.set_scientific(False)
-    fmt.set_useOffset(False)
-    ax.xaxis.set_major_formatter(fmt)
-    ax.set_xlabel("Total activity (in + out tonnage)", fontsize=18)
+    if not use_log:
+        ax.axvline(0, color="#777777", linestyle="--", linewidth=1)
+
+    if use_log:
+        ax.set_xscale("log")
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x:,.0f}'))
+
+    ax.set_xlabel("Net tonnage (in - out), millions", fontsize=18)
     ax.set_ylabel("Balance  (in - out) / (in + out)", fontsize=18)
     ax.tick_params(axis='both', labelsize=16)
-    ax.set_title("Flag balance vs. scale of activity", fontsize=24,
+    ax.set_title("Flag balance vs. net tonnage", fontsize=24,
                  fontweight='bold', fontfamily='monospace', color='#1a1a2e')
     ax.spines[['top', 'right']].set_visible(False)
 
@@ -354,25 +365,21 @@ def plot_balance_vs_activity(
     texts = []
     for _, row in d.iterrows():
         texts.append(ax.text(
-            row["activity"], row["balance"],
+            row[x_col], row["balance"],
             row["country"].upper(),
             fontsize=14, zorder=4, fontfamily='monospace',
-            bbox=dict(facecolor="white", edgecolor="none", alpha=0.7, pad=1)
-        ))
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.7, pad=1)))
+
     adjust_text(
         texts, ax=ax,
         arrowprops=dict(arrowstyle="-", color="gray", lw=0.5, alpha=0.6,
-                        shrinkA=6, shrinkB=4),
-    )
+                        shrinkA=6, shrinkB=4))
 
-    from matplotlib.ticker import FuncFormatter
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x:,.0f}'))
-
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x/1e6:.0f}M'))
     plt.tight_layout()
     plt.savefig(f"../figs/{filename}.png", dpi=300, bbox_inches='tight',
                 pad_inches=0, facecolor='white')
     plt.show()
-
 
 ### THESE ARE NOT USED IN THE PAPER ###
 
