@@ -31,3 +31,4 @@ env/
 # Misc
 *.log
 .env
+.claude
